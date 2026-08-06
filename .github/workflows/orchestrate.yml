@@ -1,0 +1,48 @@
+name: Orchestrate Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (ej: 0.1.4)'
+        required: true
+
+jobs:
+  sync-versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Output version
+        run: |
+          VERSION="${{ github.ref_name || inputs.version }}"
+          VERSION="${VERSION#v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Syncing all repos to v$VERSION"
+        id: version
+
+      - name: Trigger daemon build
+        run: |
+          gh workflow run build-and-release.yml --repo ROSALDEV-SAC/yola-daemon --ref main
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+
+      - name: Wait for daemon release
+        run: |
+          echo "Esperando 15 min para que daemon compile..."
+          sleep 900
+
+      - name: Trigger desktop build
+        run: |
+          gh workflow run build.yml --repo ROSALDEV-SAC/yola-desktop --ref main
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+
+      - name: Trigger JSR publish
+        run: |
+          gh workflow run publish-jsr.yml --repo ROSALDEV-SAC/yola-client-ts --ref main
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}

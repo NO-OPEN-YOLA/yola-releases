@@ -1,0 +1,67 @@
+name: Create Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (ej: v0.1.0)'
+        required: true
+      daemon_win:
+        description: 'URL del binario Windows (de yola-daemon CI artifact)'
+        required: false
+      daemon_linux:
+        description: 'URL del binario Linux'
+        required: false
+      daemon_macos:
+        description: 'URL del binario macOS'
+        required: false
+      daemon_android:
+        description: 'URL del binario Android ARM64'
+        required: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Download Windows binary
+        if: ${{ inputs.daemon_win != '' }}
+        run: |
+          mkdir -p dist
+          curl -L "${{ inputs.daemon_win }}" -o dist/yola-daemon-win.exe
+      
+      - name: Download Linux binary
+        if: ${{ inputs.daemon_linux != '' }}
+        run: |
+          mkdir -p dist
+          curl -L "${{ inputs.daemon_linux }}" -o dist/yola-daemon-linux
+      
+      - name: Download macOS binary
+        if: ${{ inputs.daemon_macos != '' }}
+        run: |
+          mkdir -p dist
+          curl -L "${{ inputs.daemon_macos }}" -o dist/yola-daemon-macos
+      
+      - name: Download Android binary
+        if: ${{ inputs.daemon_android != '' }}
+        run: |
+          mkdir -p dist
+          curl -L "${{ inputs.daemon_android }}" -o dist/yola-daemon-android-arm64
+      
+      - name: UPX compress
+        run: |
+          sudo apt-get update && sudo apt-get install -y upx-ucl
+          for f in dist/*; do upx --best --lzma "$f" 2>/dev/null || true; done
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version }}
+          name: "YOLA ${{ inputs.version }}"
+          body: "Binarios del daemon YOLA. Compilados desde repos privados."
+          files: dist/*
+          draft: false
+          prerelease: false

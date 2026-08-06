@@ -26,7 +26,10 @@ jobs:
 
       - name: Trigger daemon build
         run: |
-          gh workflow run build-and-release.yml --repo ROSALDEV-SAC/yola-daemon --ref main
+          VERSION="${{ github.ref_name || inputs.version }}"
+          gh workflow run build-and-release.yml --repo ROSALDEV-SAC/yola-daemon --ref "v${VERSION#v}" || true
+          # Crear tag en yola-daemon si no existe
+          gh api /repos/ROSALDEV-SAC/yola-daemon/git/refs -f ref="refs/tags/v${VERSION#v}" -f sha="$(gh api /repos/ROSALDEV-SAC/yola-daemon/git/refs/heads/main --jq '.object.sha')" 2>/dev/null || true
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
 

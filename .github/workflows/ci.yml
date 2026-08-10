@@ -1,0 +1,25 @@
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  validate:
+    name: Validate repo meta (workflows + scripts)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Workflows YAML parsean correctamente
+        run: |
+          set -e
+          for f in .github/workflows/*.yml; do
+            python3 -c "import sys, yaml; yaml.safe_load(open(sys.argv[1])); print('OK', sys.argv[1])" "$f"
+          done
+
+      - name: sync-version.ps1 presente
+        run: test -f sync-version.ps1
+
+      - name: CHANGELOG y README presentes
+        run: |
+          test -f CHANGELOG.md
+          test -f README.md

@@ -1,8 +1,15 @@
+﻿<p align="center">
+  <img src="https://raw.githubusercontent.com/YOLAbyYOLA/yola-web/main/yola-os/icon-1024.png" width="110" alt="YOLA"/>
+  <br/>
+  <sub><b>YOLA</b> â€” la entidad ya vive</sub>
+</p>
+
+---
 # yola-releases
 
-Repositorio público central de distribución de binarios YOLA.
+Repositorio pÃºblico central de distribuciÃ³n de binarios YOLA.
 
-Los binarios del engine (yola-daemon) se compilan en repos privados y se publican aquí para que los frontends públicos (yola-desktop, yola-android, yola-server) los consuman automáticamente.
+Los binarios del engine (yola-daemon) se compilan en repos privados y se publican aquÃ­ para que los frontends pÃºblicos (yola-desktop, yola-android, yola-server) los consuman automÃ¡ticamente.
 
 ## Binarios publicados
 
@@ -16,8 +23,9 @@ Los binarios del engine (yola-daemon) se compilan en repos privados y se publica
 ## Arquitectura
 
 ```
-yola-daemon (PRIVADO) → CI compila → upload a yola-releases
-                                          ↓
-yola-desktop (PÚBLICO) → CI descarga → empaqueta → Release
-yola-android (PÚBLICO) → CI descarga → empaqueta → APK
+yola-daemon (PRIVADO) â†’ CI compila â†’ upload a yola-releases
+                                          â†“
+yola-desktop (PÃšBLICO) â†’ CI descarga â†’ empaqueta â†’ Release
+yola-android (PÃšBLICO) â†’ CI descarga â†’ empaqueta â†’ APK
 ```
+

@@ -29,6 +29,7 @@ gh release view v0.1.0
 - Este repo es una "CDN de binarios" — recibe artifacts y los publica, no compila nada
 - Los binarios NUNCA se comitean (`dist/` está en `.gitignore`)
 - El trigger es `workflow_dispatch` — inputs: version (obligatorio), daemon_win, daemon_linux, daemon_macos, daemon_android (URLs opcionales) + desktop (setup_url, setup_sig_url, msi_url, msi_sig_url + notes): con desktop genera `latest.json` (feed del autoupdate Tauri) y lo publica junto a los instaladores.
+- `latest.json` SIEMPRE UTF-8 SIN BOM: el `serde_json` del updater rechaza el BOM UTF-8 y el aviso falla con "error decoding response body". En PowerShell 5.1 `Set-Content -Encoding UTF8` escribe BOM: usar `[System.IO.File]::WriteAllText` con `UTF8Encoding($false)` (lo hace `publish-update.ps1`, que además valida los bytes).
 - Cada URL de input apunta a un artifact del CI del repo privado `yola-daemon`
 - No modificar el nombre de los assets (`yola-daemon-<platform>`) — los consumidores dependen de ese naming
 

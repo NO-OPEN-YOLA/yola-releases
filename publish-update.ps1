@@ -29,6 +29,15 @@ $feed = [ordered]@{
 }
 $msiNote = "MSI sin autoupdate diferencial (instalador completo): $($msi.Name)"
 $out = Join-Path $AssetsDir "latest.json"
-$feed | ConvertTo-Json -Depth 5 | Set-Content $out -Encoding UTF8
-Write-Host "latest.json listo en $out"
+$json = $feed | ConvertTo-Json -Depth 5
+# SIN BOM obligatorio: serde_json de Tauri rechaza el BOM UTF-8 y el updater
+# falla con "error decoding response body". Set-Content -Encoding UTF8 en
+# Windows PowerShell 5.1 ESCRIBE BOM: usar .NET con UTF8Encoding(false).
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($out, $json, $utf8NoBom)
+$b = [System.IO.File]::ReadAllBytes($out)
+if ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) {
+  throw "latest.json salio con BOM: el updater lo rechazaria"
+}
+Write-Host "latest.json listo en $out (sin BOM, $($b.Length) bytes)"
 Write-Host "MSi: $($msi.Name) (firma .sig incluida)"

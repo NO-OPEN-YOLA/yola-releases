@@ -28,7 +28,7 @@ gh release view v0.1.0
 ## Reglas
 - Este repo es una "CDN de binarios" — recibe artifacts y los publica, no compila nada
 - Los binarios NUNCA se comitean (`dist/` está en `.gitignore`)
-- El trigger es `workflow_dispatch` — inputs: version (obligatorio), daemon_win, daemon_linux, daemon_macos, daemon_android (URLs opcionales)
+- El trigger es `workflow_dispatch` — inputs: version (obligatorio), daemon_win, daemon_linux, daemon_macos, daemon_android (URLs opcionales) + desktop (setup_url, setup_sig_url, msi_url, msi_sig_url + notes): con desktop genera `latest.json` (feed del autoupdate Tauri) y lo publica junto a los instaladores.
 - Cada URL de input apunta a un artifact del CI del repo privado `yola-daemon`
 - No modificar el nombre de los assets (`yola-daemon-<platform>`) — los consumidores dependen de ese naming
 

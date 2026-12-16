@@ -42,31 +42,45 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      
+
+      # Nunca interpolar ${{ inputs.* }} dentro de `run:` (inyección de shell
+      # con secretos en el runner). Todo va por env y se valida en bash/python.
       - name: Download Windows binary
         if: ${{ inputs.daemon_win != '' }}
+        env:
+          URL: ${{ inputs.daemon_win }}
         run: |
           mkdir -p dist
-          curl -L "${{ inputs.daemon_win }}" -o dist/yola-daemon-win.exe
-      
+          case "$URL" in https://*) ;; *) echo "URL invalida (solo https)"; exit 1;; esac
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 "$URL" -o dist/yola-daemon-win.exe
+
       - name: Download Linux binary
         if: ${{ inputs.daemon_linux != '' }}
+        env:
+          URL: ${{ inputs.daemon_linux }}
         run: |
           mkdir -p dist
-          curl -L "${{ inputs.daemon_linux }}" -o dist/yola-daemon-linux
-      
+          case "$URL" in https://*) ;; *) echo "URL invalida (solo https)"; exit 1;; esac
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 "$URL" -o dist/yola-daemon-linux
+
       - name: Download macOS binary
         if: ${{ inputs.daemon_macos != '' }}
+        env:
+          URL: ${{ inputs.daemon_macos }}
         run: |
           mkdir -p dist
-          curl -L "${{ inputs.daemon_macos }}" -o dist/yola-daemon-macos
-      
+          case "$URL" in https://*) ;; *) echo "URL invalida (solo https)"; exit 1;; esac
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 "$URL" -o dist/yola-daemon-macos
+
       - name: Download Android binary
         if: ${{ inputs.daemon_android != '' }}
+        env:
+          URL: ${{ inputs.daemon_android }}
         run: |
           mkdir -p dist
-          curl -L "${{ inputs.daemon_android }}" -o dist/yola-daemon-android-arm64
-      
+          case "$URL" in https://*) ;; *) echo "URL invalida (solo https)"; exit 1;; esac
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 "$URL" -o dist/yola-daemon-android-arm64
+
       - name: UPX compress
         run: |
           sudo apt-get update && sudo apt-get install -y upx-ucl
@@ -74,36 +88,56 @@ jobs:
 
       - name: Download desktop installers (Windows)
         if: ${{ inputs.desktop_setup_url != '' }}
+        env:
+          SETUP_URL: ${{ inputs.desktop_setup_url }}
+          SETUP_SIG_URL: ${{ inputs.desktop_setup_sig_url }}
+          MSI_URL: ${{ inputs.desktop_msi_url }}
+          MSI_SIG_URL: ${{ inputs.desktop_msi_sig_url }}
         run: |
           mkdir -p dist
-          curl -L "${{ inputs.desktop_setup_url }}" -o dist/YOLA-setup.exe
-          curl -L "${{ inputs.desktop_setup_sig_url }}" -o dist/YOLA-setup.exe.sig
-          curl -L "${{ inputs.desktop_msi_url }}" -o dist/YOLA.msi
-          curl -L "${{ inputs.desktop_msi_sig_url }}" -o dist/YOLA.msi.sig
+          for u in "$SETUP_URL" "$SETUP_SIG_URL" "$MSI_URL" "$MSI_SIG_URL"; do
+            case "$u" in https://*) ;; *) echo "URL invalida (solo https)"; exit 1;; esac
+          done
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 "$SETUP_URL" -o dist/YOLA-setup.exe
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 "$SETUP_SIG_URL" -o dist/YOLA-setup.exe.sig
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 "$MSI_URL" -o dist/YOLA.msi
+          curl -fSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 300 "$MSI_SIG_URL" -o dist/YOLA.msi.sig
+          test -s dist/YOLA-setup.exe
+          test -s dist/YOLA-setup.exe.sig
+          test -s dist/YOLA.msi
+          test -s dist/YOLA.msi.sig
           ls -la dist/
 
       - name: Generate latest.json (feed del autoupdate)
         if: ${{ inputs.desktop_setup_url != '' }}
+        env:
+          VERSION_TAG: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
         run: |
           python3 - <<'EOF'
-          import json, datetime
-          tag = "${{ inputs.version }}"
-          version = tag[1:] if tag.startswith("v") else tag
-          notes = """${{ inputs.notes }}"""
-          sig = open("dist/YOLA-setup.exe.sig").read().strip()
+          import json, datetime, os, re
+          tag = os.environ.get('VERSION_TAG', '').strip()
+          if not re.fullmatch(r'v?[0-9]+\.[0-9]+\.[0-9]+', tag):
+              raise SystemExit('version invalida: ' + repr(tag))
+          version = tag[1:] if tag.startswith('v') else tag
+          notes = os.environ.get('NOTES', '')
+          sig = open('dist/YOLA-setup.exe.sig', encoding='utf-8').read().strip()
+          if not sig:
+              raise SystemExit('firma vacia')
           feed = {
-              "version": version,
-              "notes": notes,
-              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "platforms": {
-                  "windows-x86_64": {
-                      "signature": sig,
-                      "url": f"https://github.com/NO-OPEN-YOLA/yola-releases/releases/download/{tag}/YOLA-setup.exe",
+              'version': version,
+              'notes': notes,
+              'pub_date': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'platforms': {
+                  'windows-x86_64': {
+                      'signature': sig,
+                      'url': f'https://github.com/NO-OPEN-YOLA/yola-releases/releases/download/{tag}/YOLA-setup.exe',
                   }
               },
           }
-          open("dist/latest.json", "w", encoding="utf-8").write(json.dumps(feed, indent=2, ensure_ascii=False))
-          print("latest.json OK:", version)
+          data = json.dumps(feed, indent=2, ensure_ascii=False)
+          open('dist/latest.json', 'w', encoding='utf-8').write(data)
+          print('latest.json OK:', version, len(data), 'bytes')
           EOF
 
       - name: Create GitHub Release

@@ -15,23 +15,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Output version
-        run: |
-          VERSION="${{ github.ref_name || inputs.version }}"
-          VERSION="${VERSION#v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Syncing all repos to v$VERSION"
         id: version
+        env:
+          RAW_VERSION: ${{ github.ref_name || inputs.version }}
+        run: |
+          VERSION="${RAW_VERSION#v}"
+          case "$VERSION" in
+            ''|*[!0-9A-Za-z._-]*) echo "version invalida"; exit 1;;
+          esac
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Syncing all repos to v$VERSION"
 
       - name: Trigger daemon build
-        run: |
-          VERSION="${{ github.ref_name || inputs.version }}"
-          gh workflow run build-and-release.yml --repo ROSALDEV-SAC/yola-daemon --ref "v${VERSION#v}" || true
-          # Crear tag en yola-daemon si no existe
-          gh api /repos/ROSALDEV-SAC/yola-daemon/git/refs -f ref="refs/tags/v${VERSION#v}" -f sha="$(gh api /repos/ROSALDEV-SAC/yola-daemon/git/refs/heads/main --jq '.object.sha')" 2>/dev/null || true
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RAW_VERSION: ${{ github.ref_name || inputs.version }}
+        run: |
+          VERSION="${RAW_VERSION#v}"
+          case "$VERSION" in
+            ''|*[!0-9A-Za-z._-]*) echo "version invalida"; exit 1;;
+          esac
+          gh workflow run build-and-release.yml --repo ROSALDEV-SAC/yola-daemon --ref "v${VERSION}" || true
+          gh api /repos/ROSALDEV-SAC/yola-daemon/git/refs \
+            -f "ref=refs/tags/v${VERSION}" \
+            -f "sha=$(gh api /repos/ROSALDEV-SAC/yola-daemon/git/refs/heads/main --jq '.object.sha')" \
+            2>/dev/null || true
 
       - name: Wait for daemon release
         run: |
